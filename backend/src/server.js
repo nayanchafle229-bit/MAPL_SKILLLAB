@@ -38,6 +38,7 @@ app.use('/api/admin',      require('./routes/admin'));
 app.use('/api/admin/case-submissions', require('./routes/caseReview'));
 app.use('/api/progress',   require('./routes/progress'));     // Student progress tracking (admin + granted users)
 app.use('/api/curriculum', require('./routes/curriculum'));
+app.use('/api/content',    require('./routes/content'));
 
 app.use((req, res) => res.status(404).json({ message: `Route ${req.path} not found` }));
 app.use((err, req, res, next) => {

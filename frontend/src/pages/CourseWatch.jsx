@@ -1,33 +1,19 @@
 import React, { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
-import { BrainCircuit, BookOpen, FileText, ClipboardList, Clapperboard, Circle, CheckCircle2 } from 'lucide-react'
+import { useParams, Link, useNavigate } from 'react-router-dom'
+import { BrainCircuit, BookOpen, FileText, ClipboardList, Clapperboard, CheckCircle2 } from 'lucide-react'
 import api from '../api/axios'
 import Layout from '../components/Layout'
 import { PageLoader } from '../components/UI'
 import { getLevel } from '../utils/levels'
-import Markdown from '../components/Markdown'
-
-function getYouTubeId(url) {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
-  return m ? m[1] : null
-}
-
-function toEmbedUrl(url) {
-  try {
-    const u = new URL(url)
-    if (u.hostname.includes('youtu.be')) return `https://www.youtube.com/embed/${u.pathname.slice(1)}`
-    if (u.searchParams.get('v')) return `https://www.youtube.com/embed/${u.searchParams.get('v')}`
-    return url
-  } catch {
-    return url
-  }
-}
+import { getYouTubeId, isNoteResource } from '../utils/contentType'
+import LectureViewer, { MarkdownNotesCard } from '../components/LectureViewer'
 
 
 // (rich notes rendering now handled by the shared <Markdown> component)
 
 export default function CourseWatch() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [course, setCourse]   = useState(null)
   const [courses, setCourses] = useState([])
   const [loading, setLoading] = useState(true)
@@ -75,44 +61,40 @@ export default function CourseWatch() {
 
   const level = getLevel(course.level)
   const hasNotes = !!course.notes?.trim()
-
-  const handleVideoEnded = () => {
-    if (progress?.status !== 'completed') {
-      markComplete()
-    }
-  }
+  const isNoteOnly = isNoteResource(course.videoUrl)
 
   if (isFullscreen) {
     return (
-      <div className="fixed inset-0 z-50 bg-black flex flex-col">
-        <div className="absolute top-4 right-4 z-50">
-          <Link to={`/courses/${id}`} className="bg-white/10 hover:bg-white/20 text-white rounded-full p-2.5 backdrop-blur-sm transition-colors flex items-center justify-center" title="Exit Full Screen">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </Link>
-        </div>
-        <iframe 
-          src={toEmbedUrl(course.videoUrl)} 
+      <Layout title={course.title}>
+        <LectureViewer
+          key={course._id}
+          url={course.videoUrl}
           title={course.title}
-          className="w-full h-full"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
+          subtitle={course.description}
+          isCompleted={progress?.status === 'completed'}
+          marking={marking}
+          onMarkComplete={markComplete}
+          initialFullscreen
+          onExitInitialFullscreen={() => navigate(`/courses/${id}`, { replace: true })}
         />
-      </div>
+      </Layout>
     )
   }
 
   return (
     <Layout title={course.title}>
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Main video */}
+        {/* Main video / note viewer */}
         <div className="xl:col-span-2 space-y-4">
-          <div className="bg-black rounded-2xl overflow-hidden aspect-video">
-            <iframe 
-              src={toEmbedUrl(course.videoUrl)} 
+          <div className="rounded-2xl overflow-hidden border border-white/10 bg-surface-card">
+            <LectureViewer
+              key={course._id}
+              url={course.videoUrl}
               title={course.title}
-              className="w-full h-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
+              subtitle={course.description}
+              isCompleted={progress?.status === 'completed'}
+              marking={marking}
+              onMarkComplete={markComplete}
             />
           </div>
 
@@ -122,6 +104,7 @@ export default function CourseWatch() {
                 <h1 className="text-xl font-black text-white mb-2">{course.title}</h1>
                 <div className="flex items-center gap-2 flex-wrap">
                   {course.category && <span className="badge-blue">{course.category}</span>}
+                  {isNoteOnly && <span className="badge-yellow">Lecture Note</span>}
                   <span className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full border ${level.badge}`}>
                     <span className={`w-2 h-2 rounded-full inline-block bg-current ${level.iconColor}`} /> {level.label}
                   </span>
@@ -163,7 +146,7 @@ export default function CourseWatch() {
                   </div>
                 </>
               ) : hasNotes ? (
-                <Markdown>{course.notes}</Markdown>
+                <MarkdownNotesCard notes={course.notes} title={`${course.title} — Notes`} />
               ) : (
                 <p className="text-sm text-slate-500 italic">No notes have been added for this course yet.</p>
               )}

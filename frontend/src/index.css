@@ -262,3 +262,118 @@
   0% { opacity: 0; transform: translateY(4px); }
   100% { opacity: 1; transform: none; }
 }
+
+/* ── Lecture Note Reader Typography (Mobile & Laptop) ── */
+.reader-article {
+  line-height: 1.75;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+.reader-article > *:first-child { margin-top: 0; }
+.reader-article h1,
+.reader-article h2,
+.reader-article h3,
+.reader-article h4 {
+  font-weight: 800;
+  line-height: 1.3;
+  margin-top: 1.5em;
+  margin-bottom: 0.6em;
+}
+.reader-article h1 { font-size: 1.55em; }
+.reader-article h2 { font-size: 1.32em; }
+.reader-article h3 { font-size: 1.15em; }
+.reader-article p { margin-bottom: 1em; }
+.reader-article ul,
+.reader-article ol {
+  margin: 0.75em 0 1em 1.25em;
+  padding-left: 0.25em;
+}
+.reader-article ul { list-style-type: disc; }
+.reader-article ol { list-style-type: decimal; }
+.reader-article li { margin-bottom: 0.4em; }
+.reader-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  margin: 1.25em auto;
+  display: block;
+}
+.reader-article figure { margin: 1.25em 0; }
+.reader-article figcaption {
+  font-size: 0.85em;
+  opacity: 0.75;
+  text-align: center;
+  margin-top: 0.5em;
+}
+.reader-article blockquote {
+  border-left: 4px solid #EF9712;
+  padding: 0.5em 1em;
+  margin: 1em 0;
+  border-radius: 0 8px 8px 0;
+  background: rgba(239, 151, 18, 0.08);
+}
+.reader-article pre {
+  padding: 0.9em 1em;
+  border-radius: 10px;
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 1em 0;
+  font-size: 0.875em;
+}
+.reader-article code {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.88em;
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+}
+.reader-article pre code {
+  padding: 0;
+  background: transparent;
+}
+.reader-article table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.25em 0;
+  font-size: 0.9em;
+}
+.reader-article th,
+.reader-article td {
+  padding: 0.55em 0.75em;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  text-align: left;
+}
+.reader-article a {
+  color: #F7AE2A;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reader-theme-dark h1,
+.reader-theme-dark h2,
+.reader-theme-dark h3,
+.reader-theme-dark h4,
+.reader-theme-dark strong { color: #f8fafc; }
+.reader-theme-dark pre,
+.reader-theme-dark code { background: #171c23; color: #e2e8f0; }
+
+.reader-theme-light h1,
+.reader-theme-light h2,
+.reader-theme-light h3,
+.reader-theme-light h4,
+.reader-theme-light strong { color: #0f172a; }
+.reader-theme-light a { color: #b45309; }
+.reader-theme-light pre,
+.reader-theme-light code { background: rgba(15, 23, 42, 0.07); color: #0f172a; }
+
+.reader-markdown-light .markdown-notes { color: #1e293b; }
+.reader-markdown-light .markdown-notes h1,
+.reader-markdown-light .markdown-notes h2,
+.reader-markdown-light .markdown-notes h3,
+.reader-markdown-light .markdown-notes h4,
+.reader-markdown-light .markdown-notes strong { color: #0f172a; }
+.reader-markdown-light .markdown-notes em { color: #334155; }
+.reader-markdown-light .markdown-notes td { color: #1e293b; border-color: rgba(15, 23, 42, 0.15); }
+.reader-markdown-light .markdown-notes th { color: #0f172a; border-color: rgba(15, 23, 42, 0.15); background: rgba(15, 23, 42, 0.05); }
+.reader-markdown-light .markdown-notes blockquote { color: #334155; }

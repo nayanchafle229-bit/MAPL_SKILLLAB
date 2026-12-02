@@ -1,18 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Clapperboard, Trophy, BookOpen, Circle } from 'lucide-react'
+import { Clapperboard, Trophy, BookOpen, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import Layout from '../components/Layout'
 import { PageLoader, EmptyState } from '../components/UI'
 import { LEVELS, getLevel } from '../utils/levels'
-
-function getYouTubeId(url) {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
-  return m ? m[1] : null
-}
+import { getYouTubeId, isNoteResource } from '../utils/contentType'
 
 function CourseCard({ c }) {
   const ytId = getYouTubeId(c.videoUrl)
+  const isNote = isNoteResource(c.videoUrl)
   const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null
   const level = getLevel(c.level)
 
@@ -48,7 +45,9 @@ function CourseCard({ c }) {
       <Link to={`/courses/${c._id}`} className="block relative aspect-video bg-gradient-to-br from-slate-800 to-surface-card overflow-hidden">
         {thumb
           ? <img src={thumb} alt={c.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
-          : <div className="w-full h-full flex items-center justify-center opacity-50 group-hover:scale-110 transition-transform duration-700"><Clapperboard size={48} className="opacity-50" /></div>
+          : <div className="w-full h-full flex flex-col items-center justify-center gap-2 opacity-60 group-hover:scale-110 transition-transform duration-700">
+              {isNote ? <FileText size={44} className="text-primary-400" /> : <Clapperboard size={48} className="opacity-50" />}
+            </div>
         }
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-40 transition-opacity"></div>
         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
@@ -77,7 +76,7 @@ function CourseCard({ c }) {
         </Link>
         <div className="mt-auto flex items-center justify-between pt-4 border-t border-white/5">
           <Link to={`/courses/${c._id}`} className="text-primary-400 text-sm font-bold hover:text-primary-300 flex items-center gap-1.5 transition-colors group/link">
-            <span>Watch Now</span>
+            <span>{isNote ? 'Read Notes' : 'Watch Now'}</span>
             <span className="group-hover/link:translate-x-1 transition-transform">→</span>
           </Link>
           <div className="flex items-center gap-2">

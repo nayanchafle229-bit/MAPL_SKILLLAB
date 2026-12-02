@@ -1,28 +1,12 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import Layout from '../../components/Layout'
-import Markdown from '../../components/Markdown'
+import LectureViewer, { MarkdownNotesCard } from '../../components/LectureViewer'
 import api from '../../api/axios'
 import { PageLoader, Alert } from '../../components/UI'
 import { getLevel } from '../../utils/levels'
-import { CheckCircle2, Lock, PlayCircle, Trophy, Sparkles } from 'lucide-react'
-
-function toEmbedUrl(url) {
-  try {
-    const u = new URL(url)
-    if (u.hostname.includes('youtu.be')) return `https://www.youtube.com/embed/${u.pathname.slice(1)}`
-    if (u.searchParams.get('v')) return `https://www.youtube.com/embed/${u.searchParams.get('v')}`
-    return url
-  } catch {
-    return url
-  }
-}
-
-function getYouTubeId(url) {
-  if (!url) return null
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
-  return m ? m[1] : null
-}
+import { getYouTubeId, isNoteResource } from '../../utils/contentType'
+import { CheckCircle2, Lock, PlayCircle, FileText, Trophy } from 'lucide-react'
 
 export default function ModuleDetail() {
   const { moduleKey } = useParams()
@@ -144,26 +128,26 @@ export default function ModuleDetail() {
           </div>
         ) : (
           <div className="card p-0 overflow-hidden">
-            <div className="aspect-video bg-black">
-              <iframe
-                key={video?._id || activeVideo}
-                src={toEmbedUrl(video?.url)}
-                title={video?.title}
-                className="w-full h-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-            <div className="p-4 flex items-start justify-between gap-4">
-              <div>
-                <h3 className="font-bold text-white">{video?.title}</h3>
+            <LectureViewer
+              key={video?._id || video?.url || activeVideo}
+              url={video?.url}
+              title={video?.title}
+              source={video?.source}
+              subtitle={video?.whySelected}
+              isCompleted={isVideoWatched(video)}
+              marking={marking}
+              onMarkComplete={() => handleMarkComplete(video)}
+            />
+            <div className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 border-t border-white/10">
+              <div className="min-w-0">
+                <h3 className="font-bold text-white break-words">{video?.title}</h3>
                 {video?.source && <p className="text-xs text-slate-500 mt-0.5">{video?.source}</p>}
                 {video?.whySelected && <p className="text-sm text-slate-400 mt-2">{video?.whySelected}</p>}
               </div>
               <button 
                 onClick={() => handleMarkComplete(video)} 
                 disabled={marking || isVideoWatched(video)}
-                className={`flex-shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
+                className={`flex-shrink-0 self-start text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-colors ${
                   isVideoWatched(video)
                     ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 cursor-default'
                     : 'bg-primary-600 hover:bg-primary-500 text-white shadow-sm'
@@ -172,10 +156,16 @@ export default function ModuleDetail() {
                 {isVideoWatched(video) ? (
                   <>
                     <CheckCircle2 size={14} className="text-emerald-400" />
-                    <span>Watched</span>
+                    <span>{isNoteResource(video?.url) ? 'Read' : 'Watched'}</span>
                   </>
                 ) : (
-                  <span>{marking ? 'Marking...' : 'Mark as Watched'}</span>
+                  <span>
+                    {marking
+                      ? 'Marking...'
+                      : isNoteResource(video?.url)
+                        ? 'Mark as Read'
+                        : 'Mark as Watched'}
+                  </span>
                 )}
               </button>
             </div>
@@ -184,6 +174,7 @@ export default function ModuleDetail() {
               <div className="flex flex-wrap gap-2 px-4 pb-4">
                 {visibleVideos.map((v, i) => {
                   const watched = isVideoWatched(v)
+                  const isNote = isNoteResource(v.url)
                   return (
                     <button key={v._id || i} onClick={() => setActiveVideo(i)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-1.5 ${
@@ -191,8 +182,12 @@ export default function ModuleDetail() {
                           ? 'bg-primary-600 border-primary-500 text-white'
                           : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
                       }`}>
-                      {watched ? <CheckCircle2 size={12} className="text-emerald-400" /> : <PlayCircle size={12} />}
-                      <span>{i + 1}. {v.title.length > 30 ? v.title.slice(0, 30) + '…' : v.title}</span>
+                      {watched
+                        ? <CheckCircle2 size={12} className="text-emerald-400 flex-shrink-0" />
+                        : isNote
+                          ? <FileText size={12} className="flex-shrink-0" />
+                          : <PlayCircle size={12} className="flex-shrink-0" />}
+                      <span className="text-left">{i + 1}. {v.title.length > 30 ? v.title.slice(0, 30) + '…' : v.title}</span>
                     </button>
                   )
                 })}
@@ -202,10 +197,7 @@ export default function ModuleDetail() {
         )}
 
         {mod.notes && (
-          <div className="card">
-            <h3 className="font-bold text-white mb-3">Notes</h3>
-            <Markdown>{mod.notes}</Markdown>
-          </div>
+          <MarkdownNotesCard notes={mod.notes} title={`${mod.title} — Notes`} />
         )}
 
         {/* Gate Quiz Section with strict video completion locking */}
