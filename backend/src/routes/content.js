@@ -440,16 +440,31 @@ router.get('/resolve', protect, async (req, res) => {
     const framePolicy = inspectFramePolicy(remoteRes.headers);
 
     if (!remoteRes.ok) {
-      const payload = {
-        kind: 'external-blocked',
+      if (looksLikePdfUrl(finalUrl)) {
+        return res.json({
+          kind: 'pdf',
+          originalUrl: rawUrl,
+          finalUrl,
+          redirected: redirectCount > 0 || finalUrl !== rawUrl,
+          iframeBlocked: framePolicy.blocked,
+          proxyBlocked: true,
+          blockReason: `Remote server returned HTTP ${remoteRes.status}`,
+          status: remoteRes.status,
+        });
+      }
+      // Cloud/datacenter IPs are often blocked (403/429/503) by site WAFs while
+      // the user's own browser can still load the page directly in an iframe.
+      const isWafOrBotStatus = [401, 403, 429, 503].includes(remoteRes.status);
+      return res.json({
+        kind: isWafOrBotStatus && !framePolicy.blocked ? 'embed-fallback' : 'external-blocked',
         originalUrl: rawUrl,
         finalUrl,
         redirected: redirectCount > 0 || finalUrl !== rawUrl,
-        iframeBlocked: true,
+        serverFetchBlocked: true,
+        iframeBlocked: framePolicy.blocked,
         blockReason: `Remote server returned HTTP ${remoteRes.status}`,
         status: remoteRes.status,
-      };
-      return res.json(payload);
+      });
     }
 
     if (contentType.includes('application/pdf') || looksLikePdfUrl(finalUrl)) {
@@ -499,13 +514,26 @@ router.get('/resolve', protect, async (req, res) => {
     setCached(rawUrl, payload);
     return res.json(payload);
   } catch (err) {
-    // Return structured fallback instead of HTTP 500 so UI can gracefully show Open-in-New-Tab
+    // If server-side fetch fails/times out, let the user's browser attempt direct embed
+    if (looksLikePdfUrl(rawUrl)) {
+      return res.json({
+        kind: 'pdf',
+        originalUrl: rawUrl,
+        finalUrl: rawUrl,
+        redirected: false,
+        iframeBlocked: false,
+        proxyBlocked: true,
+        blockReason: err.name === 'AbortError' ? 'Remote server timed out' : err.message,
+        status: 0,
+      });
+    }
     return res.json({
-      kind: 'external-blocked',
+      kind: 'embed-fallback',
       originalUrl: rawUrl,
       finalUrl: rawUrl,
       redirected: false,
-      iframeBlocked: true,
+      serverFetchBlocked: true,
+      iframeBlocked: false,
       blockReason: err.name === 'AbortError' ? 'Remote server timed out' : err.message,
       status: 0,
     });

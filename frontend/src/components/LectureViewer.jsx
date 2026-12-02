@@ -190,17 +190,23 @@ export default function LectureViewer({
           } else {
             setViewMode('iframe')
           }
+        } else if (data.kind === 'pdf' && data.proxyBlocked && pdfMode === 'proxied') {
+          setPdfMode(isMobile ? 'gview' : 'direct')
         }
       })
       .catch(() => {
         if (!active) return
         setResolved({
-          kind: initialKind === 'pdf' ? 'pdf' : 'external-blocked',
+          kind: initialKind === 'pdf' ? 'pdf' : 'embed-fallback',
           originalUrl: url,
           finalUrl: url,
-          iframeBlocked: true,
+          proxyBlocked: true,
+          iframeBlocked: false,
           blockReason: 'Could not reach the content resolver service.',
         })
+        if (initialKind === 'pdf' && pdfMode === 'proxied') {
+          setPdfMode(isMobile ? 'gview' : 'direct')
+        }
       })
       .finally(() => {
         if (active) setResolving(false)
@@ -215,6 +221,7 @@ export default function LectureViewer({
     if (resolved?.kind === 'pdf' || initialKind === 'pdf') return 'pdf'
     if (resolved?.kind === 'video') return 'video'
     if (resolved?.kind === 'article') return 'article'
+    if (resolved?.kind === 'embed-fallback') return 'embed-fallback'
     if (resolved?.kind === 'external-blocked') return 'external-blocked'
     return 'note'
   }, [initialKind, resolved])
@@ -228,7 +235,7 @@ export default function LectureViewer({
     setPdfBlobUrl('')
     setPdfError('')
 
-    if (effectiveKind !== 'pdf' || pdfMode !== 'proxied' || !targetUrl) {
+    if (resolving || effectiveKind !== 'pdf' || pdfMode !== 'proxied' || !targetUrl) {
       return undefined
     }
 
@@ -251,7 +258,7 @@ export default function LectureViewer({
       active = false
       if (createdUrl) URL.revokeObjectURL(createdUrl)
     }
-  }, [effectiveKind, pdfMode, targetUrl, retryCounter])
+  }, [resolving, effectiveKind, pdfMode, targetUrl, retryCounter])
 
   const sanitizedReaderHtml = useMemo(
     () => sanitizeHtmlClient(resolved?.readerHtml || ''),
@@ -364,9 +371,9 @@ export default function LectureViewer({
           <div className="flex items-center bg-black/30 border border-white/10 rounded-lg p-0.5">
             <button
               type="button"
-              onClick={() => setPdfMode('proxied')}
+              onClick={() => setPdfMode(resolved?.proxyBlocked ? 'direct' : 'proxied')}
               className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors ${
-                pdfMode === 'proxied' ? 'bg-primary-500 text-[#1a1206]' : 'text-slate-300 hover:text-white'
+                pdfMode === 'proxied' || pdfMode === 'direct' ? 'bg-primary-500 text-[#1a1206]' : 'text-slate-300 hover:text-white'
               }`}
               title="Direct PDF viewer (best on desktop)"
             >
@@ -497,6 +504,26 @@ export default function LectureViewer({
         )
       }
 
+      if (pdfMode === 'direct') {
+        return (
+          <div className={containerCls}>
+            <iframe
+              key={targetUrl}
+              src={`${targetUrl}#view=FitH`}
+              title={title || 'PDF Note'}
+              className="w-full flex-1 border-0 bg-white"
+              allowFullScreen
+            />
+            <div className="px-3 py-2 bg-surface-raised/90 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>If the PDF does not render in your browser, try Mobile View or open directly.</span>
+              <a href={targetUrl} target="_blank" rel="noopener noreferrer" className="text-primary-400 font-semibold hover:underline inline-flex items-center gap-1">
+                <Download size={12} /> Open / Download PDF
+              </a>
+            </div>
+          </div>
+        )
+      }
+
       if (pdfLoading) {
         return (
           <div className={`${inFullscreen ? 'flex-1' : 'min-h-[420px]'} flex flex-col items-center justify-center p-8 text-center bg-surface-base/70`}>
@@ -508,17 +535,24 @@ export default function LectureViewer({
 
       if (pdfError || !pdfBlobUrl) {
         return (
-          <div className={`${inFullscreen ? 'flex-1' : 'min-h-[380px]'} flex flex-col items-center justify-center p-6 sm:p-10 text-center bg-surface-base/70`}>
-            <AlertTriangle size={36} className="text-amber-400 mb-3" />
-            <h4 className="text-base font-bold text-white">Could not embed this PDF directly</h4>
-            <p className="text-sm text-slate-400 mt-1 max-w-md">{pdfError || 'The PDF server blocked direct proxy retrieval.'}</p>
-            <div className="flex flex-wrap justify-center gap-3 mt-5">
-              <button type="button" onClick={() => setPdfMode('gview')} className="btn-secondary text-xs">
-                Try Mobile Web Viewer
-              </button>
-              <a href={targetUrl} target="_blank" rel="noopener noreferrer" className="btn-primary text-xs inline-flex items-center gap-1.5">
-                <ExternalLink size={14} /> Open / Download PDF
-              </a>
+          <div className={containerCls}>
+            <iframe
+              key={targetUrl}
+              src={`${targetUrl}#view=FitH`}
+              title={title || 'PDF Note'}
+              className="w-full flex-1 border-0 bg-white"
+              allowFullScreen
+            />
+            <div className="px-3 py-2 bg-surface-raised/90 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>Loaded directly in browser. On mobile, switch to Mobile View or open directly.</span>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => setPdfMode('gview')} className="text-secondary-400 font-semibold hover:underline">
+                  Mobile View
+                </button>
+                <a href={targetUrl} target="_blank" rel="noopener noreferrer" className="text-primary-400 font-semibold hover:underline inline-flex items-center gap-1">
+                  <Download size={12} /> Open / Download PDF
+                </a>
+              </div>
             </div>
           </div>
         )
@@ -595,20 +629,40 @@ export default function LectureViewer({
       )
     }
 
-    // 6. Article / Webpage in Direct Iframe (when allowed by server)
-    if (effectiveKind === 'article' && viewMode === 'iframe' && !resolved?.iframeBlocked) {
+    // 6. Article / Webpage in Direct Iframe (when allowed by server OR cloud server IP was WAF-blocked)
+    const isMixedContent =
+      typeof window !== 'undefined' &&
+      window.location.protocol === 'https:' &&
+      /^http:\/\//i.test(targetUrl)
+
+    if (
+      ((effectiveKind === 'article' && viewMode === 'iframe') || effectiveKind === 'embed-fallback') &&
+      !resolved?.iframeBlocked &&
+      !isMixedContent
+    ) {
       const containerCls = inFullscreen
-        ? 'flex-1 min-h-0 bg-white'
-        : 'h-[70vh] min-h-[440px] max-h-[820px] bg-white'
+        ? 'flex-1 min-h-0 flex flex-col bg-white'
+        : 'h-[70vh] min-h-[440px] max-h-[820px] flex flex-col bg-white'
       return (
         <div className={containerCls}>
           <iframe
             key={targetUrl}
             src={targetUrl}
             title={title || 'Lecture Note'}
-            className="w-full h-full border-0"
+            className="w-full flex-1 border-0"
             allowFullScreen
           />
+          <div className="px-3 py-2 bg-surface-raised border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>If this page stays blank, the publisher may block embedded frames in your browser.</span>
+            <a
+              href={targetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary-400 font-semibold hover:underline inline-flex items-center gap-1 flex-shrink-0"
+            >
+              <ExternalLink size={12} /> Open in New Tab
+            </a>
+          </div>
         </div>
       )
     }
